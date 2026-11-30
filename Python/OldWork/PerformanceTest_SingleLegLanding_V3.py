@@ -29,7 +29,7 @@ save_on = 1 #will write to spreadsheet if 1 entered
 data_check = 1
 
 # Read in balance file
-fPath = 'Z:\\Testing Segments\\WorkWear_Performance\\EH_Workwear_MidCutStabilityI_CPDMech_June23\\Overground\\'
+fPath = 'Z:\\Testing Segments\\WorkWear\\2023\\EH_Workwear_MidCutStabilityI_CPDMech_June23\\Overground\\'
 fileExt = r".txt"
 entries = [fName for fName in os.listdir(fPath) if fName.endswith(fileExt) and fName.count('SLL') and not fName.startswith('0_')]
 
@@ -77,19 +77,6 @@ plt.rc('xtick', labelsize=SMALL_SIZE)    # fontsize of the tick labels
 plt.rc('ytick', labelsize=SMALL_SIZE)    # fontsize of the tick labels
 plt.rc('legend', fontsize=SMALL_SIZE)    # legend fontsize
 plt.rc('figure', titlesize=BIGGER_SIZE)  # fontsize of the figure title
-
-
-# list of functions 
-
-
-#Moving average of length specified in function
-
-#moving SD as calcualted above
-
-#estimated stability after 200 indices
-
-   
-
 
 ## Preallocation
 stabilization = []

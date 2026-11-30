@@ -16,7 +16,6 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 import os
-import copy
 import tkinter as tk
 from tkinter import messagebox
 from OvergroundFunctions import (delimitTrial, findLandings, findTakeoffs,
@@ -86,9 +85,6 @@ plt.rc('xtick', labelsize=SMALL_SIZE)    # fontsize of the tick labels
 plt.rc('ytick', labelsize=SMALL_SIZE)    # fontsize of the tick labels
 plt.rc('legend', fontsize=SMALL_SIZE)    # legend fontsize
 plt.rc('figure', titlesize=BIGGER_SIZE)  # fontsize of the figure title
-
-
-
 
 def powILM (Fz, Vz_COM, Fy, Vy_COM, Fx, Vx_COM):
     """
@@ -352,8 +348,6 @@ config = []
 movements = []
 oSesh = []
 
-badFileList = []
-
 ## save configuration names from files
 for fName in entries:
     try:
@@ -497,7 +491,6 @@ for fName in entries:
             if answer == False:
                 plt.close('all')
                 print('Adding file to bad file list')
-                badFileList.append(fName)
             
             if answer == True:
                 plt.close('all')
@@ -543,12 +536,7 @@ for fName in entries:
     except:
         print(fName)
 
-
-
-
-
 outcomes = pd.DataFrame({'Subject':list(subNamelist), 'Config': list(config), 'Movement':list(movements), 'Order':list(oSesh),
-
                          'CT':list(CT), 'impulse_Z':list(impulseZ), 'impulse_X':list(impulseX), 
                          'peakGRF_Z':list(peakGRFz), 'peakGRF_X':list(peakGRFx), 'peakPFmom':list(peakPFmom),
                          'peakINVmom':list(peakINVmom), 'peakEVmom':list(peakEVmom), 'peakEVvel':list(peakEVvel),
@@ -556,15 +544,8 @@ outcomes = pd.DataFrame({'Subject':list(subNamelist), 'Config': list(config), 'M
                          'kneeABDrom':list(kneeABDrom), 'PeakKneeAbMoment': list(peakKneeADDmom),
                          'eccWork':list(eccWork),'conWork':list(conWork), 'peakPower':list(peakPower) })
 
-
-
-                       
-
-
-
 outfileName = fPath + '0_CompiledAgilityData.csv'
 if save_on == 1 and data_check < 2:
-    np.save(fPath+'0_badFile.npy', badFileList)
     # Written fresh each run, never appended. Appending duplicates every
     # row when a study is re-processed after more data is collected, and a
     # trial rejected on a later pass keeps its old row beside the rejection.

@@ -16,7 +16,7 @@ from OvergroundFunctions import (findLandings, loadProcessingDecisions,
                                  saveProcessingDecision)
 
 # Define constants and options
-save_on = 1 #will write to spreadsheet if 1 entered
+save_on = 0 #will write to spreadsheet if 1 entered
 # 0 = no data check, nothing is asked or recorded
 # 1 = ask only about trials with no recorded decision (the normal setting)
 # 2 = re-review EVERY trial, including ones previously rejected. Use after
@@ -27,7 +27,7 @@ data_check = 1
 fThresh = 50
 
 # Read in balance file
-fPath = 'C:\\Users\\milena.singletary\\OneDrive - BOA Technology Inc\\General - PFL Team\\Testing Segments\\WorkWear_Performance\\2025_Performance_HighCutPFSWorwearII_TimberlandPro\\overground\\'
+fPath = 'Z:/Testing Segments/WorkWear/2025/2025_Performance_HighCutPFSWorkwearII_TimberlandPro/overground/'
 
 fileExt = r".txt"
 
@@ -79,8 +79,6 @@ plt.rc('ytick', labelsize=SMALL_SIZE)    # fontsize of the tick labels
 plt.rc('legend', fontsize=SMALL_SIZE)    # legend fontsize
 plt.rc('figure', titlesize=BIGGER_SIZE)  # fontsize of the figure title
 
-# List of functions
-
 cycle_time = []
 RkneeABDMom = []
 RkneeADDMom = []
@@ -93,9 +91,6 @@ COPEx = []
 sdCOP_AP = []
 sdCOP_ML = []
 forcemaxCV = []
-
-
-
 
 badFileList = []
 
@@ -185,23 +180,51 @@ for ii in range(0,len(entries)):
         if priorDecision == 'good' and data_check == 1:
             print('Previously accepted, not asking again: ' + fName)
         elif data_check >= 1:
-           plt.figure(ii)
-           plt.subplot(2,2,1)
-           # plt.plot(dum)
-           plt.plot(dat.RKneeMoment_Frontal)
-           plt.ylabel('Good Knee ADD/ABD Moment')
-           plt.subplot(2,2,2)
-           plt.plot(dat.FP2_GRF_Z)
-           plt.ylabel('Vertical GRF')
-           plt.subplot(2,2,3)
-           plt.plot(dat.COM_Power)
-           plt.ylabel('COM Power')
-           plt.subplot(2,2,4)
-           plt.plot(dat.FP2_COP_X,dat.FP2_COP_Y)
-           plt.xlabel('AP')
-           plt.ylabel('ML')
-           answer = messagebox.askyesno("Question","Is data clean?")
-           plt.close('all')
+            # The 2x2 grid was already the right size for four panels, but
+            # nothing was making room for the labels and the y labels were
+            # doing the job of titles - "Vertical GRF", "COM Power". Each panel
+            # now has a title saying what it is and a y label saying the unit.
+            fig, axes = plt.subplots(2, 2, figsize = (12, 7),
+                                     constrained_layout = True)
+            fig.suptitle(fName)
+
+            # The cycle boundaries, drawn on the two time-series panels that
+            # the metrics are computed between. Every metric in this script is
+            # taken from landing to left_on[jj+1], and those were not shown at
+            # all - which is most of what the question below is asking about.
+            for boundary in left_on:
+                axes[0, 1].axvline(boundary, color = 'g', linestyle = '--',
+                                   alpha = 0.7)
+                axes[1, 0].axvline(boundary, color = 'g', linestyle = '--',
+                                   alpha = 0.7)
+
+            axes[0, 0].plot(dat.RKneeMoment_Frontal)
+            axes[0, 0].set_title('Good knee AB/AD moment')
+            axes[0, 0].set_ylabel('Moment (Nm)')
+
+            axes[0, 1].plot(dat.FP2_GRF_Z)
+            axes[0, 1].set_title('Vertical GRF, with the cycle boundaries')
+            axes[0, 1].set_ylabel('Force (N)')
+
+            axes[1, 0].plot(dat.COM_Power)
+            axes[1, 0].set_title('COM power')
+            axes[1, 0].set_ylabel('Power (W)')
+            axes[1, 0].set_xlabel('Sample')
+
+            # The COP trace is a path rather than a time series, so it gets an
+            # equal aspect: without it the shape is stretched by the panel and
+            # a sway that is wider than it is long looks square.
+            axes[1, 1].plot(dat.FP2_COP_X, dat.FP2_COP_Y)
+            axes[1, 1].set_title('Centre of pressure path')
+            axes[1, 1].set_xlabel('AP')
+            axes[1, 1].set_ylabel('ML')
+            axes[1, 1].set_aspect('equal', adjustable = 'datalim')
+
+            plt.show(block = False)
+            plt.pause(0.1)
+
+            answer = messagebox.askyesno("Question","Is data clean?")
+            plt.close('all')
 
         # Record the decision straight away, inside the loop, so a run that
         # fails later keeps every decision made so far

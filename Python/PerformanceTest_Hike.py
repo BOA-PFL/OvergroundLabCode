@@ -19,7 +19,7 @@ from OvergroundFunctions import (findLandings, findTakeoffs, movAvgForce,
 
 # Define constants and options
 fThresh = 40 #below this value will be set to 0.
-save_on = 1 #will write to spreadsheet if 1 entered
+save_on = 0 #will write to spreadsheet if 1 entered
 # 0 = no data check, nothing is asked or recorded
 # 1 = ask only about trials with no recorded decision (the normal setting)
 # 2 = re-review EVERY trial, including ones previously rejected. Use after
@@ -29,7 +29,7 @@ save_on = 1 #will write to spreadsheet if 1 entered
 data_check = 1
 
 # Read in balance file
-fPath = 'C:\\Users\\milena.singletary\\OneDrive - BOA Technology Inc\\General - PFL Team\\Testing Segments\\Hike\\2025_Mechanistic_LiteHikeInternalPanels_Adidas\\Overground\\'
+fPath = 'Z:\\Testing Segments\\Outdoor\\Hike_Trek\\2025\\2025_Mechanistic_LiteHikeInternalPanels_Adidas\\Overground\\'
 fileExt = r".txt"
 #entries = [fName for fName in os.listdir(fPath) if fName.endswith(fileExt) and fName.count('SLL')]
 entries = [fName for fName in os.listdir(fPath) if fName.endswith(fileExt) and not fName.startswith('0_')]
@@ -79,19 +79,6 @@ plt.rc('xtick', labelsize=SMALL_SIZE)    # fontsize of the tick labels
 plt.rc('ytick', labelsize=SMALL_SIZE)    # fontsize of the tick labels
 plt.rc('legend', fontsize=SMALL_SIZE)    # legend fontsize
 plt.rc('figure', titlesize=BIGGER_SIZE)  # fontsize of the figure title
-
-
-# list of functions 
-
-
-#Moving average of length specified in function
-
-#moving SD as calcualted above
-
-#estimated stability after 200 indices
-
-   
-
 
 ## Preallocation
 stabilization = []
@@ -209,54 +196,92 @@ for fName in entries:
         if priorDecision == 'good' and data_check == 1:
             print('Previously accepted, not asking again: ' + fName)
         elif data_check >= 1:
-            plt.figure(0)
-            plt.subplot(6,2,1)
-            plt.plot(forceZ)
-            plt.ylabel('Force (N)')
-            plt.title('Vertical Force')
-            plt.subplot(6,2,3)
-            # plt.plot(dat.RAnkleMoment_Frontal)
-            plt.plot(dat.LAnkleMoment_Frontal)
-            plt.ylabel('Moment (Nm)')
-            plt.title('Left Ankle In/Ev Moment')
-            plt.ylim([-50,100])
-            plt.subplot(6,2,5)
-            # plt.plot(dat.RKneeMoment_Sagittal)
-            plt.plot(dat.LKneeMoment_Sagittal)
-            plt.ylabel('Moment (Nm)')
-            plt.title('Left Knee Flex/Ex Moment')
-            plt.ylim([-50,200])
-            plt.subplot(6,2,7)
-            # plt.plot(dat.RKneeMoment_Frontal)
-            plt.plot(dat.LKneeMoment_Frontal)
-            plt.ylim([-50,100])
-            plt.ylabel('Moment (Nm)')
-            plt.title('Left Knee AB/AD Moment')
-            
-            plt.subplot(6,2,2)
-            plt.plot(forceZ4)
-            plt.ylabel('Force (N)')
-            plt.title('Vertical Force')
-            plt.subplot(6,2,4)
-            # plt.plot(dat.RAnkleMoment_Frontal)
-            plt.plot(dat.RAnkleMoment_Frontal)
-            plt.ylabel('Moment (Nm)')
-            plt.title('Right Ankle In/Ev Moment')
-            plt.ylim([-50,100])
-            plt.subplot(6,2,6)
-            # plt.plot(dat.RKneeMoment_Sagittal)
-            plt.plot(dat.RKneeMoment_Sagittal)
-            plt.ylabel('Moment (Nm)')
-            plt.title('Right Knee Flex/Ex Moment')
-            plt.ylim([-50,200])
-            plt.subplot(6,2,8)
-            # plt.plot(dat.RKneeMoment_Frontal)
-            plt.plot(dat.RKneeMoment_Frontal)
-            plt.ylim([-50,100])
-            plt.ylabel('Moment (Nm)')
-            plt.title('Right Knee AB/AD Moment')
-            
-            plt.autoscale()
+            # Four rows, one per metric, and two columns, one per side. A 6x2
+            # grid was used for eight panels, so they were crammed into the top
+            # two thirds of the figure with the bottom third empty. Every panel
+            # also carried its own title and y label, most of them repeats,
+            # which is what was running into the data.
+            #
+            # constrained_layout makes room for the labels rather than leaving
+            # matplotlib to overlap them. The figure is deliberately wide: at
+            # the default size eight panels have no space to be read in.
+            fig, axes = plt.subplots(4, 2, figsize = (13, 9), sharex = 'col',
+                                     constrained_layout = True)
+            fig.suptitle(fName)
+
+            # takeoffs can hold an index past the end of the signal: where a
+            # landing had no matching takeoff one is invented 500 samples on.
+            leftTO = [idx for idx in takeoffs if idx < len(forceZ)]
+            rightTO = [idx for idx in takeoffs2 if idx < len(forceZ4)]
+
+            # Each contact as a (landing, takeoff) pair, so every panel can
+            # show when the foot was on the plate. Paired by taking the first
+            # takeoff after each landing rather than zipping the two lists:
+            # they are detected independently, so one missed takeoff would
+            # otherwise shade from one contact straight across into the next.
+            leftSpans = []
+            for start in landings:
+                after = [idx for idx in leftTO if idx > start]
+                if len(after) > 0:
+                    leftSpans.append((start, after[0]))
+
+            rightSpans = []
+            for start in landings2:
+                after = [idx for idx in rightTO if idx > start]
+                if len(after) > 0:
+                    rightSpans.append((start, after[0]))
+
+            # Metric down the left edge, side across the top, so no panel
+            # needs a label of its own. None for the y limits means autoscale.
+            rows = [('Force (N)', forceZ, forceZ4, None),
+                    ('Ankle In/Ev (Nm)', dat.LAnkleMoment_Frontal,
+                     dat.RAnkleMoment_Frontal, (-50, 100)),
+                    ('Knee Flex/Ex (Nm)', dat.LKneeMoment_Sagittal,
+                     dat.RKneeMoment_Sagittal, (-50, 200)),
+                    ('Knee AB/AD (Nm)', dat.LKneeMoment_Frontal,
+                     dat.RKneeMoment_Frontal, (-50, 100))]
+
+            for rowNo in range(len(rows)):
+                yLabel, leftSig, rightSig, yLimits = rows[rowNo]
+
+                # Shade the contacts first so the traces draw over them
+                for spanStart, spanEnd in leftSpans:
+                    axes[rowNo, 0].axvspan(spanStart, spanEnd, color = 'tab:orange',
+                                           alpha = 0.15)
+                for spanStart, spanEnd in rightSpans:
+                    axes[rowNo, 1].axvspan(spanStart, spanEnd, color = 'tab:orange',
+                                           alpha = 0.15)
+
+                axes[rowNo, 0].plot(leftSig)
+                axes[rowNo, 1].plot(rightSig)
+                axes[rowNo, 0].set_ylabel(yLabel)
+
+                if yLimits is not None:
+                    axes[rowNo, 0].set_ylim(yLimits)
+                    axes[rowNo, 1].set_ylim(yLimits)
+
+            # The detections, on the force panels. The question below asks
+            # whether the data is clean, and that turns on whether these landed
+            # where they should - they were not drawn at all before.
+            axes[0, 0].plot(landings, forceZ[landings], 'go', label = 'Landing')
+            axes[0, 0].plot(leftTO, forceZ[leftTO], 'rx', label = 'Takeoff')
+            axes[0, 1].plot(landings2, forceZ4[landings2], 'go', label = 'Landing')
+            axes[0, 1].plot(rightTO, forceZ4[rightTO], 'rx', label = 'Takeoff')
+            axes[0, 0].axvspan(np.nan, np.nan, color = 'tab:orange', alpha = 0.15,
+                               label = 'On the plate')
+            axes[0, 0].legend(fontsize = 8, loc = 'upper right')
+
+            axes[0, 0].set_title('Left  (FP2)')
+            axes[0, 1].set_title('Right  (FP4)')
+            axes[3, 0].set_xlabel('Sample')
+            axes[3, 1].set_xlabel('Sample')
+
+            # plt.autoscale() used to sit here. It acts on the current axes
+            # only, which was the last panel, so it silently threw away the
+            # y limits that had just been set on it.
+            plt.show(block = False)
+            plt.pause(0.1)
+
             answer = messagebox.askyesno("Question","Is data clean?")
             plt.close('all')
 
