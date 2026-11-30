@@ -19,7 +19,7 @@ from OvergroundFunctions import (findLandings, movAvgForce, movSDForce,
 
 # Define constants and options
 fThresh = 40 #below this value will be set to 0.
-save_on = 1 #will write to spreadsheet if 1 entered
+save_on = 0 #will write to spreadsheet if 1 entered
 # 0 = no data check, nothing is asked or recorded
 # 1 = ask only about trials with no recorded decision (the normal setting)
 # 2 = re-review EVERY trial, including ones previously rejected. Use after
@@ -29,9 +29,9 @@ save_on = 1 #will write to spreadsheet if 1 entered
 data_check = 1
 
 # Read in balance file
-fPath = 'Z:\\Testing Segments\\WorkWear\\2023\\EH_Workwear_MidCutStabilityI_CPDMech_June23\\Overground\\'
+fPath = 'Z:/Testing Segments/Medical/2026/2026_Mechanistic_KneeSleeveStabilityII_Baurfeind/Overground/'
 fileExt = r".txt"
-entries = [fName for fName in os.listdir(fPath) if fName.endswith(fileExt) and fName.count('SLL') and not fName.startswith('0_')]
+entries = [fName for fName in os.listdir(fPath) if fName.endswith(fileExt) and fName.count('UniLanding') and not fName.startswith('0_')]
 
 # Names this script's decision file, 0_ProcessingDecisions_<scriptName>.csv.
 # One data folder is often read by several scripts, and a trial that is no
@@ -85,7 +85,6 @@ subName = []
 movements = []
 tmpConfig = []
 order = []
-badFileList = []
 
 RankleEvMom = []
 RankleInMom = []
@@ -123,7 +122,7 @@ for fName in entries:
         tmpMove = fName.split(sep = "_")[2] 
         forder = fName.split(sep = "_")[3][0]
         # Filter force
-        forceZ = np.array(dat.FP4_GRF_Z)
+        forceZ = -np.array(dat.FP1_GRF_Z)
         forceZ[forceZ<fThresh] = 0 
         
         ## find the landings and offs of the FP as vectors
@@ -172,7 +171,7 @@ for fName in entries:
             axes[0, 0].axvspan(np.nan, np.nan, color = 'tab:orange', alpha = 0.15,
                                label = 'Analysis window')
             axes[0, 0].legend(fontsize = 8, loc = 'upper right')
-            axes[0, 0].set_title('Vertical GRF  (FP4)')
+            axes[0, 0].set_title('Vertical GRF  (FP1)')
             axes[0, 0].set_ylabel('Force (N)')
 
             axes[0, 1].plot(dat.RAnkleMoment_Frontal)
@@ -205,16 +204,13 @@ for fName in entries:
         if priorDecision == '' or data_check == 2:
             tmpName = fName.split(sep = "_")[0]
             if answer == False:
+                print('Adding file to bad file list')
                 saveProcessingDecision(fPath, scriptName, fName, 'bad',
                                        Subject=tmpName, Config=config,
                                        reason='rejected at the data check')
             else:
                 saveProcessingDecision(fPath, scriptName, fName, 'good',
                                        Subject=tmpName, Config=config)
-
-        if answer == False:
-            print('Adding file to bad file list')
-            badFileList.append(fName)
         
         if answer == True:
             plt.close('all')
