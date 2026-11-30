@@ -11,13 +11,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 import os
 import scipy.signal as sig
-from tkinter import messagebox
-import math
-from  datetime import datetime, timedelta
-
-
-import scipy
-from scipy.interpolate import interp1d
+from datetime import datetime
 
 fPath = 'C:\\Users\\milena.singletary\\OneDrive - BOA Technology Inc\\General - PFL Team\\Testing Segments\\Athletic\\Golf\\2026_Performance_AysmPFS_Adidas\\Overground\\'
 fileExt = r".txt"
@@ -34,42 +28,6 @@ for tmName in os.listdir(tmPath):
         tmDat['ShotTime'] = pd.to_datetime(tmDat['Date'], format = '%m/%d/%Y %I:%M:%S %p')
         trackman[tmName.split(sep = '_')[0]] = tmDat
 
-
-
-def checkPhases(FName):
-    if os.path.exists(fPath+FName+'SwingSeg.npy'):
-        swing_segment_stored = np.load(fPath+FName+'SwingSeg.npy', allow_pickle =True)
-        swgStart = swing_segment_stored[1]
-        transition = swing_segment_stored[2]
-        bc = swing_segment_stored[3]
-        swgEnd = swing_segment_stored[4]
-
-
-    return swgStart, transition, bc, swgEnd
-
-
-def segManual(leadGRF_z, trailGRF_z):
-    s = [] # start
-    t = [] # transition
-    bc = []
-    e = [] # end
-    plt.plot(leadGRF_z)
-    plt.plot(trailGRF_z)
-    collectPts = np.asarray(plt.ginput(-1, timeout=-1, mouse_add=None, mouse_pop=None, mouse_stop=None))
-
-    
-    # append corrected transitions to array for replotting/saving
-    for ii in range(0,len(collectPts),3):
-        s.append(int(collectPts[ii,0]))
-    for ii in range(1, len(collectPts),3):
-        t.append(int(collectPts[ii,0]))
-    for ii in range(2, len(collectPts),3):
-        b = int(collectPts[ii,0]) + 30
-        bc.append(b)
-    for ii in range(3,len(collectPts),3):
-        e.append(int(collectPts[ii,0]))
-    
-    return s, t, bc, e
 
 
 def getStartTime(FName):
@@ -380,7 +338,7 @@ def footOutline(cY, cX, footW, footL, medSign, toeDir, nPts = 200):
     return y, x
 
 
-def plotSubjectConfigCOP(subTraces, FilePath, nPre = 101, footW = 10, footL = 29):
+def plotSubjectConfigCOP(subTraces, FilePath, footW = 10, footL = 29):
     """
     One plot per subject: the average time-normalized global COP trace of each config, across all
     swings of that subject in that config (from normSwingGlobalCOP). Each swing is aligned to its own
@@ -401,8 +359,6 @@ def plotSubjectConfigCOP(subTraces, FilePath, nPre = 101, footW = 10, footL = 29
         subTraces[subject][config] = list of normalized swing traces from normSwingGlobalCOP
     FilePath : str
         file path string; the plots are saved in FilePath/AverageCOP
-    nPre : int
-        number of points from swing start to ball contact (not marked; kept for reference)
     footW, footL : float
         foot outline width and length (cm)
     """
@@ -596,10 +552,7 @@ def plotSubjectConfigGRF(subGRF, FilePath, freq, minFrac = 0.5):
 
 
 
-#########################            
-save_plts = 1
-show_plts = 0
-noTrackmanSubs = ['SeanODell'] # Trackman missed many shots: find swings from GRF only
+#########################
 subTraces = {} # subTraces[subject][config] = time-normalized global COP of each swing
 subGRF = {} # subGRF[subject][config] = lead/trail vertical GRF of each swing, aligned on peak lead GRF
 COPY_ex = []
@@ -607,12 +560,6 @@ COPex_L = []
 COPex_T = []
 config = []
 Subject = []
-
-pkhorizFr_lead_BS = []
-pkhorizFr_trail_BS = []
-pkhorizFr_lead_DS = []
-pkhorizFr_trail_DS = []
-
 pkZFr_lead = []
 pkZFr_trail = []
 pkML_lead = []
@@ -628,76 +575,24 @@ for fName in entries:
     ConfigTmp = fName.split(sep="_")[1]
     ClubTmp = fName.split(sep="_")[2]
     fileNo = fName.split(sep = '_')[3].split(sep = '-')[0]
-    subBW = massdf.loc[massdf['Subject']==subName, 'Mass'].iloc[0] * 9.81 # pull mass from subAnthro 
-    
-    
-    # check to see if phases are stored
-    if os.path.exists(fPath+fName+'SwingSeg.npy'):
-        swgstart, Transition, apxImpact, swgend = checkPhases(fName)
-    
-    # find swing events and save if not found
-    thresh = subBW * 1.05
-    # swgpks = sig.find_peaks(dat.FP3_GRF_Z, thresh, distance = 1200, prominence= 400 )
-    # print(len(swgpks[0]))
-    # plt.figure() 
-    # plt.plot(dat.FP3_GRF_Z)
-    # plt.plot(dat.FP2_GRF_Z)
-    
-    def findCommonPeaks(signals, heights, tol, distance):
-        """
-        Find peaks that occur in all signals within tol samples of each other.
-    
-        signals  : list of 1D arrays (same length / sampling rate)
-        heights  : list of minimum peak heights, one per signal
-        tol      : max sample offset allowed between matching peaks
-        distance : optional min samples between peaks (applied to every signal)
-    
-        Returns indices of common events (taken from the first signal).
-        """
-        pkList = [sig.find_peaks(s, height=h, distance=distance)[0]
-                  for s, h in zip(signals, heights)]
-    
-        common = []
-        for pk in pkList[0]:
-            # keep the peak only if every other signal has a peak within tol samples
-            if all(np.any(np.abs(otherPks - pk) <= tol) for otherPks in pkList[1:]):
-                common.append(pk)
-        return np.array(common), pkList
-    
-    
-    # signals = [dat.FP3_GRF_Z, -1*dat.FP3_GRF_Y, -1*dat.FP3_GRF_X]
-    # heights = [subBW*1.05, 0.15*subBW, 0.1*subBW]   # one threshold per signal, in that signal's units
-    # swgpks, allPks = findCommonPeaks(signals, heights, tol=25, distance=50)
+    subBW = massdf.loc[massdf['Subject']==subName, 'Mass'].iloc[0] * 9.81 # pull mass from subAnthro
 
     # localize swings with Trackman shot times, then find the lead vertical GRF peak from -100 to +200 frames
-    # (+200 keeps the first peak of Benjamin's bimodal lead GRF curve)
+    # (+200 keeps the first peak of a bimodal lead GRF curve)
     startTime, freq = getStartTime(fName)
-    swgpks, shotFr, shots = findShotPeaks(dat.FP3_GRF_Z.values, startTime, freq, trackman[subName], winBefore = 100, winAfter = 200)
+    swgpks, shotFr, _ = findShotPeaks(dat.FP3_GRF_Z.values, startTime, freq, trackman[subName], winBefore = 100, winAfter = 200)
 
-    # subjects with missing Trackman shots: detect swings from the force plates instead
-    # (shotFr still marks the Trackman shots that did record; shots no longer lines up with swgpks)
-    if subName in noTrackmanSubs:
-        swgpks = findSwingPeaksGRF(dat.FP3_GRF_Z.values, dat.FP2_GRF_Z.values, subBW, freq)
+    # fallback: if Trackman recorded fewer shots than the force plates show swings (missed shots),
+    # use the swings found from the force plates instead (shotFr still marks the shots Trackman did record)
+    grfPks = findSwingPeaksGRF(dat.FP3_GRF_Z.values, dat.FP2_GRF_Z.values, subBW, freq)
+    if len(grfPks) > len(swgpks):
+        print(fName + ': Trackman shots (' + str(len(swgpks)) + ') < force plate swings (' + str(len(grfPks)) + '), using force plate swings')
+        swgpks = grfPks
 
     swgstart, apxImpact, swgend = findSwingEvents(dat.FP3_GRF_Z.values, dat.FP2_GRF_Z.values, swgpks, subBW, freq, leadGRF_x = dat.FP3_GRF_X.values)
-        
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    # Original global COP (kept for reference, overwritten by the corrected line below):
-    dat['COP'] =((dat.FP2_COP_Y * dat.FP2_GRF_Z)+ (dat.FP3_GRF_Z * (dat.FP3_COP_Y + 60))) / (dat.FP3_GRF_Z +dat.FP2_GRF_Z) # from Ball & Best pt 1 ; 60 cm from center of FP2 to center of FP3
-    # Corrected global COP: the original line assumes each plate's COP is in its own local frame (cm)
-    # and adds a 60 cm offset to FP3. In this export the plate COPs are already in the global lab frame
-    # and in METERS (trail FP2_COP_Y ~0.36 m, lead FP3_COP_Y ~0.84 m, so the feet are ~48 cm apart,
-    # not 60). Adding 60 to a value in meters adds 60 m, so the original COP mostly tracks the fraction
-    # of weight on the lead foot x 60 rather than the COP position, which also distorts COPY_excursion.
-    # No offset is needed: weight the two global COPs by vertical force and convert m -> cm.
+
+    # global COP (Ball & Best): plate COPs are already in lab coordinates (m), so no plate offset is
+    # needed; weight the two plate COPs by vertical force and convert m -> cm
     dat['COP'] = (dat.FP2_COP_Y * dat.FP2_GRF_Z + dat.FP3_COP_Y * dat.FP3_GRF_Z) / (dat.FP3_GRF_Z + dat.FP2_GRF_Z) * 100 # cm, plates already in lab coords
     leadCOP = dat.FP3_COP_Y
     trailCOP = dat.FP2_COP_Y
