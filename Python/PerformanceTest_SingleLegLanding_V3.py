@@ -146,27 +146,57 @@ for fName in entries:
         if priorDecision == 'good' and data_check == 1:
             print('Previously accepted, not asking again: ' + fName)
         elif data_check >= 1:
-            plt.figure(1010)
-            plt.subplot(2,2,1)
-            plt.plot(forceZ)
-            plt.ylabel('Force (N)')
-            plt.title('Vertical Force')
-            plt.subplot(2,2,2)
-            plt.plot(dat.RAnkleMoment_Frontal)
-            plt.ylabel('Moment (Nm)')
-            plt.title('Ankle In/Ev Moment')
-            plt.ylim([-200,200])
-            plt.subplot(2,2,3)
-            plt.plot(dat.RKneeMoment_Sagittal)
-            plt.ylabel('Moment (Nm)')
-            plt.title('Knee Flex/Ex Moment')
-            plt.ylim([-200,200])
-            plt.subplot(2,2,4)
-            plt.plot(dat.RKneeMoment_Frontal)
-            plt.ylim([-200,200])
-            plt.ylabel('Moment (Nm)')
-            plt.title('Knee AB/AD Moment')
-            
+            # The 2x2 grid was already the right size for four panels, but
+            # there was no layout call and no figure size, and the y labels
+            # were repeating the titles - "Moment (Nm)" on three of them.
+            # Each panel now has a title saying what it is and a y label
+            # saying the unit.
+            fig, axes = plt.subplots(2, 2, figsize = (12, 7),
+                                     constrained_layout = True)
+            fig.suptitle(fName)
+
+            # Every metric in this script is taken from the landing to
+            # landing + 200 samples, and that window was not drawn at all -
+            # which is most of what the question below is asking about. The
+            # 200 mirrors the literal used throughout the analysis loop.
+            # Shaded before the traces so they draw over it.
+            allPanes = axes.flatten()
+            for landIdx in landings:
+                windowEnd = landIdx + 200
+                for pane in allPanes:
+                    pane.axvspan(landIdx, windowEnd, color = 'tab:orange',
+                                 alpha = 0.15)
+
+            axes[0, 0].plot(forceZ)
+            axes[0, 0].plot(landings, forceZ[landings], 'go', label = 'Landing')
+            axes[0, 0].axvspan(np.nan, np.nan, color = 'tab:orange', alpha = 0.15,
+                               label = 'Analysis window')
+            axes[0, 0].legend(fontsize = 8, loc = 'upper right')
+            axes[0, 0].set_title('Vertical GRF  (FP4)')
+            axes[0, 0].set_ylabel('Force (N)')
+
+            axes[0, 1].plot(dat.RAnkleMoment_Frontal)
+            axes[0, 1].set_title('Right ankle In/Ev moment')
+            axes[0, 1].set_ylabel('Moment (Nm)')
+            axes[0, 1].set_ylim([-200, 200])
+
+            axes[1, 0].plot(dat.RKneeMoment_Sagittal)
+            axes[1, 0].set_title('Right knee Flex/Ex moment')
+            axes[1, 0].set_ylabel('Moment (Nm)')
+            axes[1, 0].set_ylim([-200, 200])
+            axes[1, 0].set_xlabel('Sample')
+
+            axes[1, 1].plot(dat.RKneeMoment_Frontal)
+            axes[1, 1].set_title('Right knee AB/AD moment')
+            axes[1, 1].set_ylabel('Moment (Nm)')
+            axes[1, 1].set_ylim([-200, 200])
+            axes[1, 1].set_xlabel('Sample')
+
+            # Drawn before the dialog opens, so the window does not come up
+            # blank behind the question.
+            plt.show(block = False)
+            plt.pause(0.1)
+
             answer = messagebox.askyesno("Question","Is data clean?")
             plt.close('all')
 
