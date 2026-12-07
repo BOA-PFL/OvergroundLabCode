@@ -13,11 +13,11 @@ import os
 import scipy.signal as sig
 from datetime import datetime
 
-fPath = 'C:\\Users\\milena.singletary\\OneDrive - BOA Technology Inc\\General - PFL Team\\Testing Segments\\Athletic\\Golf\\2026_Performance_AysmPFS_Adidas\\Overground\\'
+fPath = 'xx' # overground file path
 fileExt = r".txt"
 entries = [fName for fName in os.listdir(fPath) if fName.endswith(fileExt) and 'rive' in fName]
-massdf =  pd.read_excel('C:\\Users\\milena.singletary\\OneDrive - BOA Technology Inc\\General - PFL Team\\Testing Segments\\Athletic\\Golf\\2026_Performance_AysmPFS_Adidas\\CompiledQualData_AdiAysm28.xlsx', sheet_name= 'Anthro')
-tmPath = 'C:\\Users\\milena.singletary\\OneDrive - BOA Technology Inc\\General - PFL Team\\Testing Segments\\Athletic\\Golf\\2026_Performance_AysmPFS_Adidas\\Trackman\\'
+massdf =  pd.read_excel('x', sheet_name= 'Anthro') # qualitative sheet file path
+tmPath = 'trackman'# trackman file path
 
 # one Trackman file per subject: store by subject name
 trackman = {}
@@ -553,6 +553,9 @@ def plotSubjectConfigGRF(subGRF, FilePath, freq, minFrac = 0.5):
 
 
 #########################
+debug = 0
+save_on = 0
+
 subTraces = {} # subTraces[subject][config] = time-normalized global COP of each swing
 subGRF = {} # subGRF[subject][config] = lead/trail vertical GRF of each swing, aligned on peak lead GRF
 COPY_ex = []
@@ -597,47 +600,48 @@ for fName in entries:
     leadCOP = dat.FP3_COP_Y
     trailCOP = dat.FP2_COP_Y
     
-    plt.figure()
-    plt.plot(dat['FP3_GRF_Z'], color ='C0', label = 'Lead Vertical')
-    plt.plot(dat['FP2_GRF_Z'], color ='C1', label = 'Trail Vertical')
-    plt.plot(dat['FP3_GRF_Y'], color ='C0', linestyle= '-.', label = 'Lead ML')
-    plt.plot(dat['FP2_GRF_Y'], color ='C1', linestyle= '-.', label = 'Trail ML')
-    plt.plot(dat['FP3_GRF_X'], color ='C0', linestyle= ':', label = 'Lead AP')
-    plt.plot(dat['FP2_GRF_X'], color ='C1', linestyle= ':', label = 'Trail AP')
-    plt.scatter(swgpks, dat.FP3_GRF_Z[swgpks], color = 'k', zorder = 3, label = 'Swing peak')
-    # label only the first line of each event so it shows once in the legend
-    labeled = set()
-    def evtLabel(name):
-        if name in labeled:
-            return '_nolegend_'
-        labeled.add(name)
-        return name
-
-    for fr in shotFr:
-        plt.axvline(fr, color = 'grey', linestyle = '--', label = evtLabel('Trackman shot'))
-    for st, bc, en in zip(swgstart, apxImpact, swgend):
-        if st >= 0:
-            plt.axvline(st, color = 'g', label = evtLabel('Swing start'))
-        if bc >= 0:
-            plt.axvline(bc, color = 'k', linestyle = ':', label = evtLabel('Ball contact'))
-        if en >= 0:
-            plt.axvline(en, color = 'r', label = evtLabel('Swing end'))
-    plt.title(subName + ' ' + ConfigTmp + ' (trial ' + fileNo.strip() + ')\n'
-              + 'Trackman shots: ' + str(len(shotFr)) + ' | Swing peaks: ' + str(len(swgpks)))
-    plt.legend()
-
-    # global COP of one representative swing (saved to Overground/GlobalCOP)
-    copFig = plotGlobalCOP(dat, swgstart, apxImpact, swgend, swgpks, fPath,
-                           subName + ' ' + ConfigTmp + ' ' + ClubTmp + ' ' + fileNo.strip())
-    if copFig is not None:
-        plt.close(copFig)
-
-    # store the time-normalized global COP of every swing for the per-subject config averages
-    subTraces.setdefault(subName, {}).setdefault(ConfigTmp, []).extend(
-        normSwingGlobalCOP(dat, swgstart, apxImpact, swgend))
-    # and the vertical GRF of every swing in real time, aligned on peak lead vertical GRF (x body weight)
-    subGRF.setdefault(subName, {}).setdefault(ConfigTmp, []).extend(
-        swingGRFPeakAligned(dat, swgstart, swgend, subBW, freq, postWin = 0.5)) # 0.5 s kept after the peak
+    if debug == 1:
+        plt.figure()
+        plt.plot(dat['FP3_GRF_Z'], color ='C0', label = 'Lead Vertical')
+        plt.plot(dat['FP2_GRF_Z'], color ='C1', label = 'Trail Vertical')
+        plt.plot(dat['FP3_GRF_Y'], color ='C0', linestyle= '-.', label = 'Lead ML')
+        plt.plot(dat['FP2_GRF_Y'], color ='C1', linestyle= '-.', label = 'Trail ML')
+        plt.plot(dat['FP3_GRF_X'], color ='C0', linestyle= ':', label = 'Lead AP')
+        plt.plot(dat['FP2_GRF_X'], color ='C1', linestyle= ':', label = 'Trail AP')
+        plt.scatter(swgpks, dat.FP3_GRF_Z[swgpks], color = 'k', zorder = 3, label = 'Swing peak')
+        # label only the first line of each event so it shows once in the legend
+        labeled = set()
+        def evtLabel(name):
+            if name in labeled:
+                return '_nolegend_'
+            labeled.add(name)
+            return name
+    
+        for fr in shotFr:
+            plt.axvline(fr, color = 'grey', linestyle = '--', label = evtLabel('Trackman shot'))
+        for st, bc, en in zip(swgstart, apxImpact, swgend):
+            if st >= 0:
+                plt.axvline(st, color = 'g', label = evtLabel('Swing start'))
+            if bc >= 0:
+                plt.axvline(bc, color = 'k', linestyle = ':', label = evtLabel('Ball contact'))
+            if en >= 0:
+                plt.axvline(en, color = 'r', label = evtLabel('Swing end'))
+        plt.title(subName + ' ' + ConfigTmp + ' (trial ' + fileNo.strip() + ')\n'
+                  + 'Trackman shots: ' + str(len(shotFr)) + ' | Swing peaks: ' + str(len(swgpks)))
+        plt.legend()
+    
+        # global COP of one representative swing (saved to Overground/GlobalCOP)
+        copFig = plotGlobalCOP(dat, swgstart, apxImpact, swgend, swgpks, fPath,
+                               subName + ' ' + ConfigTmp + ' ' + ClubTmp + ' ' + fileNo.strip())
+        if copFig is not None:
+            plt.close(copFig)
+    
+        # store the time-normalized global COP of every swing for the per-subject config averages
+        subTraces.setdefault(subName, {}).setdefault(ConfigTmp, []).extend(
+            normSwingGlobalCOP(dat, swgstart, apxImpact, swgend))
+        # and the vertical GRF of every swing in real time, aligned on peak lead vertical GRF (x body weight)
+        subGRF.setdefault(subName, {}).setdefault(ConfigTmp, []).extend(
+            swingGRFPeakAligned(dat, swgstart, swgend, subBW, freq, postWin = 0.5)) # 0.5 s kept after the peak
 
 
     ## extract COP excursion
@@ -658,7 +662,7 @@ for fName in entries:
 plotSubjectConfigCOP(subTraces, fPath)
 # average vertical GRF curve of each config aligned on peak lead GRF, one plot per subject (saved to Overground/AverageGRF)
 plotSubjectConfigGRF(subGRF, fPath, freq)
-# stand-alone config legend (CFS grey, PFS blue, ASYM red), saved to Overground/AverageGRF
+# stand-alone config legend saved to Overground/AverageGRF
 plotConfigLegend(fPath)
 
 Outcomes = pd.DataFrame({'Subject':list(Subject), 'Config':list(config), 
