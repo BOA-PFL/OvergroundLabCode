@@ -12,7 +12,7 @@ import os
 import scipy.signal as sig
 import tkinter as tk
 from tkinter import messagebox
-from OvergroundFunctions import (findLandings, loadProcessingDecisions,
+from OvergroundFunctions import (findLandings, askDataCheck, loadProcessingDecisions,
                                  saveProcessingDecision)
 
 # Define constants and options
@@ -223,12 +223,12 @@ for ii in range(0,len(entries)):
             plt.show(block = False)
             plt.pause(0.1)
 
-            answer = messagebox.askyesno("Question","Is data clean?")
+            answer = askDataCheck()
             plt.close('all')
 
         # Record the decision straight away, inside the loop, so a run that
         # fails later keeps every decision made so far
-        if priorDecision == '' or data_check == 2:
+        if answer is not None and (priorDecision == '' or data_check == 2):
             if answer == False:
                 saveProcessingDecision(fPath, scriptName, fName, 'bad',
                                        Subject=tmpSub, Config=tmpConfig,
