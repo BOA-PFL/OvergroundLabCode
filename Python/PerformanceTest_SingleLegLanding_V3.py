@@ -19,7 +19,8 @@ from OvergroundFunctions import (findLandings, movAvgForce, movSDForce,
 
 # Define constants and options
 fThresh = 40 #below this value will be set to 0.
-save_on = 0 #will write to spreadsheet if 1 entered
+minOffPlate = 300 # frames the foot must be off FP1 before a landing (1.5 sec at 200 Hz); shorter = misstep
+save_on = 1 #will write to spreadsheet if 1 entered
 # 0 = no data check, nothing is asked or recorded
 # 1 = ask only about trials with no recorded decision (the normal setting)
 # 2 = re-review EVERY trial, including ones previously rejected. Use after
@@ -29,9 +30,9 @@ save_on = 0 #will write to spreadsheet if 1 entered
 data_check = 1
 
 # Read in balance file
-fPath = 'Z:/Testing Segments/Medical/2026/2026_Mechanistic_KneeSleeveStabilityII_Baurfeind/Overground/'
+fPath = 'C:\\Users\\bethany.kilpatrick\\BOA Technology Inc\\PFL Team - General\\Testing Segments\\Medical\\2026_Mechanistic_KneeBraceStiffness_Bauerfiend\\Overground\\'
 fileExt = r".txt"
-entries = [fName for fName in os.listdir(fPath) if fName.endswith(fileExt) and fName.count('UniLanding') and not fName.startswith('0_')]
+entries = [fName for fName in os.listdir(fPath) if fName.endswith(fileExt) and fName.count('SL') and not fName.startswith('0_')]
 
 # Names this script's decision file, 0_ProcessingDecisions_<scriptName>.csv.
 # One data folder is often read by several scripts, and a trial that is no
@@ -78,6 +79,66 @@ plt.rc('ytick', labelsize=SMALL_SIZE)    # fontsize of the tick labels
 plt.rc('legend', fontsize=SMALL_SIZE)    # legend fontsize
 plt.rc('figure', titlesize=BIGGER_SIZE)  # fontsize of the figure title
 
+# ______________________________________________________________________________
+# Functions
+def removeMissteps(force, landings, minOffPlate):
+    """
+    Remove landings that are missteps rather than true single leg landings.
+
+    A true landing comes after the subject has stepped off the plate and back
+    up onto the box, so the foot is off the plate for several seconds. A
+    misstep (stepping off the plate after a landing and straight back on) has
+    only a short time off the plate before the re-contact, and a much lower
+    impact peak. A landing is removed when the force was zero for fewer than
+    minOffPlate frames immediately before it.
+
+    The zero stretch before the first landing can be cut short by the start
+    of the recording, so a landing whose zero stretch runs back to the start
+    of the trial is always kept.
+
+    Checked across all 30 SL trials of the knee brace stiffness study:
+    true landings mid-trial had 396+ frames off the plate, while the 6
+    missteps had 10-175 frames off and impact peaks of 923-1584 N (true
+    landings 1726+ N).
+
+    Parameters
+    ----------
+    force : numpy array
+        vertical force from the landing plate, values below fThresh set to 0
+    landings : list
+        landing indices from findLandings
+    minOffPlate : int
+        fewest frames the force must be zero before a landing
+
+    Returns
+    -------
+    goodLand : list
+        landing indices with the missteps removed
+    missteps : list
+        landing indices that were removed as missteps
+
+    """
+    goodLand = []
+    missteps = []
+
+    for landIdx in landings:
+        # Count back from the landing to where the foot was last on the plate
+        offFrames = 0
+        jj = landIdx
+        while jj >= 0 and force[jj] == 0:
+            offFrames = offFrames + 1
+            jj = jj - 1
+
+        reachedStart = jj < 0
+
+        if offFrames < minOffPlate and reachedStart == False:
+            missteps.append(landIdx)
+        else:
+            goodLand.append(landIdx)
+
+    return [goodLand, missteps]
+
+
 ## Preallocation
 stabilization = []
 sdFz = []
@@ -103,6 +164,7 @@ for fName in entries:
         # Clear the previous trial's cyclic detections. They are assigned
         # inside conditionals, so a trial that skips a detection would keep
         # the last trial's events and be processed against them silently.
+       
         landings = []
 
         dat = pd.read_csv(fPath+fName,sep='\t', skiprows = 8, header = 0)
@@ -122,7 +184,7 @@ for fName in entries:
         tmpMove = fName.split(sep = "_")[2] 
         forder = fName.split(sep = "_")[3][0]
         # Filter force
-        forceZ = -np.array(dat.FP1_GRF_Z)
+        forceZ = np.array(dat.FP1_GRF_Z)
         forceZ[forceZ<fThresh] = 0 
         
         ## find the landings and offs of the FP as vectors
@@ -130,6 +192,13 @@ for fName in entries:
         # applies: 300 N still present ten samples on, and no second
         # landing inside 300 samples
         landings = findLandings(forceZ, fThresh, confirmForce = 300, minGap = 300)
+
+        # minGap only spaces landings from each other, so a misstep 1.5+ sec
+        # after a landing (e.g. SteveGibson_OG_SL_3 at frame 15587) still
+        # passes. Remove contacts that follow only a short time off the plate
+        [landings, missteps] = removeMissteps(forceZ, landings, minOffPlate)
+        if len(missteps) > 0:
+            print('Removed misstep(s) at frame(s):', missteps)
 
         
         # A trial rejected in a previous run is skipped. The file is still
@@ -168,6 +237,10 @@ for fName in entries:
 
             axes[0, 0].plot(forceZ)
             axes[0, 0].plot(landings, forceZ[landings], 'go', label = 'Landing')
+            # Removed missteps are drawn so the check can confirm they were
+            # not true landings
+            axes[0, 0].plot(missteps, forceZ[missteps], 'rx', markersize = 10,
+                            label = 'Misstep (removed)')
             axes[0, 0].axvspan(np.nan, np.nan, color = 'tab:orange', alpha = 0.15,
                                label = 'Analysis window')
             axes[0, 0].legend(fontsize = 8, loc = 'upper right')
